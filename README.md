@@ -55,7 +55,7 @@ when the account is first created and is not reset on later deployments.
 
 Currently this website is a skeleton site, meant to showcase the branding and design possibilities. There are text buttons at the top of the site, that allow you to navigate to different pages.
 
-The floating [site guide](docs/site-guide.md) answers page-finding questions and summarizes the current page without an AI API or per-message compute cost.
+The floating [site guide](code/ERASEwebsite/ARCHITECTURE.md#site-guide) answers page-finding questions and summarizes the current page without an AI API or per-message compute cost.
 
 ## Known Problems
 
@@ -71,6 +71,8 @@ No known issues.
 
 ## Additional Documentation
 
+* [Repository architecture](./ARCHITECTURE.md)
+* [Django website architecture](./code/ERASEwebsite/ARCHITECTURE.md)
 * [Sprint 1 Report](./Sprint1/Sprint_Report/Sprint1_Report.md)
 * [Sprint 2 Report](./Sprint2/Sprint_Report/Sprint_Report2.md)
 * [Sprint 3 Report](./Sprint3/Sprint_Report/Sprint_Report3.md)
