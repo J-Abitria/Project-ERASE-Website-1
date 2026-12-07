@@ -2,7 +2,11 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from django.test import TestCase
 from reports.models import FundingEntry, WorkshopAttendance, StudentSupport, SocialMediaMetric
-from reports.services import ReportsAnalyticsService, resolve_social_period
+from reports.services import (
+    REPORT_PERIOD_CHOICES,
+    ReportsAnalyticsService,
+    resolve_social_period,
+)
 
 
 class ReportAnalyticsServiceTests(TestCase):
@@ -60,6 +64,25 @@ class ReportAnalyticsServiceTests(TestCase):
         self.assertEqual(data_donations['grants_total'], 0)
         self.assertEqual(data_donations['funding_entries'].count(), 2)
 
+    def test_fundraising_data_filters_and_totals_by_date_range(self):
+        FundingEntry.objects.create(
+            date=date(2026, 1, 5), source='Included', fund_type='donation', amount='100.00',
+        )
+        FundingEntry.objects.create(
+            date=date(2026, 2, 5), source='Excluded', fund_type='grant', amount='300.00',
+        )
+
+        data = ReportsAnalyticsService.get_fundraising_data(
+            period='custom',
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 1, 31),
+        )
+
+        self.assertEqual(data['funding_entries'].count(), 1)
+        self.assertEqual(data['funding_total'], Decimal('100.00'))
+        self.assertEqual(data['donations_total'], Decimal('100.00'))
+        self.assertEqual(data['grants_total'], 0)
+
     def test_workshops_data_empty(self):
         """Workshop metrics with no workshop attendance records."""
         data = ReportsAnalyticsService.get_workshops_data()
@@ -84,6 +107,24 @@ class ReportAnalyticsServiceTests(TestCase):
         self.assertEqual(data['total_attendees'], 55)
         self.assertEqual(data['avg_attendees'], 27.5)
 
+    def test_workshops_data_filters_summaries_by_date_range(self):
+        WorkshopAttendance.objects.create(
+            workshop_name='Included', date=date(2026, 1, 10), attendee_count=20,
+        )
+        WorkshopAttendance.objects.create(
+            workshop_name='Excluded', date=date(2026, 2, 10), attendee_count=40,
+        )
+
+        data = ReportsAnalyticsService.get_workshops_data(
+            period='custom',
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 1, 31),
+        )
+
+        self.assertEqual(data['workshop_count'], 1)
+        self.assertEqual(data['total_attendees'], 20)
+        self.assertEqual(data['avg_attendees'], 20)
+
     def test_student_support_data_aggregations(self):
         """Student support totals for current year and all time."""
         current_year = datetime.now().year
@@ -95,6 +136,23 @@ class ReportAnalyticsServiceTests(TestCase):
         self.assertEqual(data['current_year'], current_year)
         self.assertEqual(data['current_year_students'], 200)
         self.assertEqual(data['all_time_students'], 300)
+
+    def test_student_support_data_filters_years_covered_by_date_range(self):
+        StudentSupport.objects.create(year=2024, student_count=100)
+        StudentSupport.objects.create(year=2025, student_count=150)
+        StudentSupport.objects.create(year=2026, student_count=200)
+
+        data = ReportsAnalyticsService.get_student_support_data(
+            period='custom',
+            start_date=date(2025, 6, 1),
+            end_date=date(2026, 2, 1),
+        )
+
+        self.assertQuerySetEqual(
+            data['student_entries'].values_list('year', flat=True),
+            [2026, 2025],
+        )
+        self.assertEqual(data['all_time_students'], 350)
 
     def test_social_media_data_and_filter(self):
         """Social media metrics query and platform filtering."""
@@ -158,7 +216,14 @@ class ReportAnalyticsServiceTests(TestCase):
         self.assertEqual(resolve_social_period('ytd'), ('ytd', date(today.year, 1, 1), today))
 
     def test_resolve_social_period_invalid_input_falls_back(self):
-        """Unknown periods become all time and bad custom dates become None."""
+        """Unknown periods and invalid explicit dates fall back to all time."""
         self.assertEqual(resolve_social_period('bogus'), ('all', None, None))
-        self.assertEqual(resolve_social_period('custom', 'not-a-date', ''), ('custom', None, None))
+        self.assertEqual(resolve_social_period('custom', 'not-a-date', ''), ('all', None, None))
+
+    def test_report_period_choices_do_not_include_custom_option(self):
+        self.assertNotIn('custom', [value for value, _label in REPORT_PERIOD_CHOICES])
+        self.assertEqual(
+            resolve_social_period('all', '2026-01-01', '2026-01-31'),
+            ('custom', date(2026, 1, 1), date(2026, 1, 31)),
+        )
 

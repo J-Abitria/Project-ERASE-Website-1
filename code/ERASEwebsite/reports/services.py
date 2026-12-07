@@ -20,21 +20,19 @@ def resolve_report_period(period='all', start_value='', end_value=''):
     start_date = _parse_iso_date(start_value)
     end_date = _parse_iso_date(end_value)
     if start_date or end_date:
-        return 'all', start_date, end_date
+        preset_bounds = _preset_period_bounds(period)
+        if preset_bounds == (start_date, end_date):
+            return period, start_date, end_date
+        return 'custom', start_date, end_date
 
     valid_periods = {key for key, _label in REPORT_PERIOD_CHOICES}
     if period not in valid_periods:
         period = 'all'
 
     today = date.today()
-    if period == '7d':
-        return period, today - timedelta(days=6), today
-    if period == '30d':
-        return period, today - timedelta(days=29), today
-    if period == '90d':
-        return period, today - timedelta(days=89), today
-    if period == 'ytd':
-        return period, date(today.year, 1, 1), today
+    preset_bounds = _preset_period_bounds(period, today)
+    if preset_bounds != (None, None):
+        return period, *preset_bounds
     return period, None, None
 
 
@@ -47,6 +45,19 @@ def _parse_iso_date(value):
         return date.fromisoformat(value) if value else None
     except (TypeError, ValueError):
         return None
+
+
+def _preset_period_bounds(period, today=None):
+    today = today or date.today()
+    if period == '7d':
+        return today - timedelta(days=6), today
+    if period == '30d':
+        return today - timedelta(days=29), today
+    if period == '90d':
+        return today - timedelta(days=89), today
+    if period == 'ytd':
+        return date(today.year, 1, 1), today
+    return None, None
 
 
 class ReportsAnalyticsService:
@@ -128,6 +139,7 @@ class ReportsAnalyticsService:
             'students_period_choices': REPORT_PERIOD_CHOICES,
             'students_start_date': start_date,
             'students_end_date': end_date,
+            'students_period_filtered': bool(start_date or end_date),
         }
 
     @staticmethod

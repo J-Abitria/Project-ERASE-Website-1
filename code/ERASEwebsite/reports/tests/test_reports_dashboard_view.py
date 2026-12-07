@@ -257,6 +257,36 @@ class ReportsDashboardViewTests(TestCase):
         self.assertEqual(len(response.context['social_entries']), 1)
         self.assertEqual(response.context['social_avg_likes'], 10)
         self.assertEqual(response.context['social_avg_post_reach'], 100)
+        self.assertNotContains(response, '<option value="custom">', html=False)
+
+    def test_get_filters_each_report_tab_by_period(self):
+        self.client.force_login(self.staff_user)
+        FundingEntry.objects.create(
+            date=date(2026, 1, 5), source='Included', amount='100.00',
+        )
+        FundingEntry.objects.create(
+            date=date(2026, 2, 5), source='Excluded', amount='200.00',
+        )
+        WorkshopAttendance.objects.create(
+            workshop_name='Included', date=date(2026, 1, 5),
+        )
+        WorkshopAttendance.objects.create(
+            workshop_name='Excluded', date=date(2026, 2, 5),
+        )
+        StudentSupport.objects.create(year=2025, student_count=10)
+        StudentSupport.objects.create(year=2026, student_count=20)
+
+        response = self.client.get(self.url, {
+            'tab': 'fundraising',
+            'start_date': '2026-01-01',
+            'end_date': '2026-01-31',
+        })
+
+        self.assertEqual(len(response.context['funding_entries']), 1)
+        self.assertEqual(len(response.context['workshops']), 1)
+        self.assertEqual(list(response.context['student_entries'].values_list('year', flat=True)), [2026])
+        self.assertContains(response, 'name="start_date"')
+        self.assertContains(response, 'name="end_date"')
 
     def test_get_social_invalid_period_falls_back_to_all(self):
         """An unrecognized period value falls back to 'all' instead of erroring."""

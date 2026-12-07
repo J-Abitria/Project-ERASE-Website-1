@@ -39,7 +39,7 @@ def _report_period_params(querydict):
 def _report_period_label(period, start_date, end_date):
     labels = dict(REPORT_PERIOD_CHOICES)
     label = str(labels.get(period, labels['all']))
-    if period == 'all' and (start_date or end_date):
+    if period == 'custom':
         start = start_date.isoformat() if start_date else _('Start')
         end = end_date.isoformat() if end_date else _('End')
         return '{} ({} – {})'.format(_('Custom range'), start, end)
@@ -317,6 +317,11 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
             students = ReportsAnalyticsService.get_student_support_data(
                 period, start_date, end_date,
             )
+            student_total_label = (
+                _('Selected period total')
+                if students['students_period_filtered']
+                else _('All-time total')
+            )
             story.extend([
                 Paragraph(
                     _('Period: {}').format(_report_period_label(
@@ -327,8 +332,10 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
                     styles['Normal'],
                 ),
                 Paragraph(
-                    _('Current year: {} | All-time total: {}').format(
-                        students['current_year_students'], students['all_time_students']
+                    _('Current year: {} | {}: {}').format(
+                        students['current_year_students'],
+                        student_total_label,
+                        students['all_time_students'],
                     ),
                     styles['Normal'],
                 ),
@@ -353,8 +360,14 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
                     [_('Platform'), _('Date'), _('Followers'), _('Reach'), _('Likes'), _('Shares'), _('Comments'), _('Notes')],
                     [
                         [
-                            entry.get_platform_display(), entry.date, entry.followers or '-', entry.post_reach or '-',
-                            entry.likes or '-', entry.shares or '-', entry.comments or '-', entry.notes or '-'
+                            entry.get_platform_display(),
+                            entry.date,
+                            '-' if entry.followers is None else entry.followers,
+                            '-' if entry.post_reach is None else entry.post_reach,
+                            '-' if entry.likes is None else entry.likes,
+                            '-' if entry.shares is None else entry.shares,
+                            '-' if entry.comments is None else entry.comments,
+                            entry.notes or '-',
                         ]
                         for entry in social['social_entries']
                     ],
