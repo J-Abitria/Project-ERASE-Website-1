@@ -62,7 +62,24 @@ class ReportsPdfViewTests(TestCase):
         fundraising_data.assert_not_called()
         workshops_data.assert_not_called()
         students_data.assert_not_called()
-        social_data.assert_called_once_with('instagram')
+        social_data.assert_called_once_with('instagram', 'all', None, None)
+
+    def test_social_media_pdf_passes_period_and_includes_it_in_header(self):
+        with patch.object(
+            ReportsAnalyticsService,
+            'get_social_media_data',
+            wraps=ReportsAnalyticsService.get_social_media_data,
+        ) as social_data:
+            response = self.client.get(reverse('pages:reports_pdf'), {
+                'report': 'social',
+                'period': 'custom',
+                'start_date': '2026-01-01',
+                'end_date': '2026-01-31',
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b'%PDF'))
+        social_data.assert_called_once_with('', 'custom', date(2026, 1, 1), date(2026, 1, 31))
 
     def test_workshop_and_student_reports_can_be_exported(self):
         for report_type in ('workshops', 'students'):

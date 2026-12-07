@@ -100,8 +100,20 @@
                         <option value="grant"    {% if type_filter == 'grant'    %}selected{% endif %}>{% trans "Grant" %}</option>
                         <option value="other"    {% if type_filter == 'other'    %}selected{% endif %}>{% trans "Other" %}</option>
                     </select>
+                    <label>{% trans "Period:" %}</label>
+                    <select name="period">
+                        {% for val, label in fundraising_period_choices %}
+                        <option value="{{ val }}" {% if fundraising_period == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="report-custom-dates">
+                        <label>{% trans "From:" %}</label>
+                        <input type="date" name="start_date" value="{{ fundraising_start_date|date:'Y-m-d'|default:'' }}">
+                        <label>{% trans "To:" %}</label>
+                        <input type="date" name="end_date" value="{{ fundraising_end_date|date:'Y-m-d'|default:'' }}">
+                    </span>
                     <button type="submit" class="btn btn-sm">{% trans "Filter" %}</button>
-                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=fundraising&amp;year={{ year_filter }}&amp;fund_type={{ type_filter }}">{% trans "Export PDF" %}</a>
+                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=fundraising&amp;year={{ year_filter }}&amp;fund_type={{ type_filter }}&amp;period={{ fundraising_period }}{% if fundraising_start_date %}&amp;start_date={{ fundraising_start_date|date:'Y-m-d' }}{% endif %}{% if fundraising_end_date %}&amp;end_date={{ fundraising_end_date|date:'Y-m-d' }}{% endif %}">{% trans "Export PDF" %}</a>
                 </form>
 
                 {% if funding_entries %}
@@ -214,9 +226,23 @@
 
             <div class="report-section">
                 <h2>{% trans "Workshop Records" %}</h2>
-                <div class="report-filter-bar report-actions">
-                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=workshops">{% trans "Export PDF" %}</a>
-                </div>
+                <form class="report-filter-bar" method="get">
+                    <input type="hidden" name="tab" value="workshops">
+                    <label>{% trans "Period:" %}</label>
+                    <select name="period">
+                        {% for val, label in workshops_period_choices %}
+                        <option value="{{ val }}" {% if workshops_period == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="report-custom-dates">
+                        <label>{% trans "From:" %}</label>
+                        <input type="date" name="start_date" value="{{ workshops_start_date|date:'Y-m-d'|default:'' }}">
+                        <label>{% trans "To:" %}</label>
+                        <input type="date" name="end_date" value="{{ workshops_end_date|date:'Y-m-d'|default:'' }}">
+                    </span>
+                    <button type="submit" class="btn btn-sm">{% trans "Filter" %}</button>
+                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=workshops&amp;period={{ workshops_period }}{% if workshops_start_date %}&amp;start_date={{ workshops_start_date|date:'Y-m-d' }}{% endif %}{% if workshops_end_date %}&amp;end_date={{ workshops_end_date|date:'Y-m-d' }}{% endif %}">{% trans "Export PDF" %}</a>
+                </form>
                 {% if workshops %}
                 <div class="table-scroll" role="region" aria-label="{% trans 'Report data' %}" tabindex="0">
                 <table class="report-table">
@@ -347,9 +373,23 @@
 
             <div class="report-section">
                 <h2>{% trans "Student Support Records" %}</h2>
-                <div class="report-filter-bar report-actions">
-                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=students">{% trans "Export PDF" %}</a>
-                </div>
+                <form class="report-filter-bar" method="get">
+                    <input type="hidden" name="tab" value="students">
+                    <label>{% trans "Period:" %}</label>
+                    <select name="period">
+                        {% for val, label in students_period_choices %}
+                        <option value="{{ val }}" {% if students_period == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="report-custom-dates">
+                        <label>{% trans "From:" %}</label>
+                        <input type="date" name="start_date" value="{{ students_start_date|date:'Y-m-d'|default:'' }}">
+                        <label>{% trans "To:" %}</label>
+                        <input type="date" name="end_date" value="{{ students_end_date|date:'Y-m-d'|default:'' }}">
+                    </span>
+                    <button type="submit" class="btn btn-sm">{% trans "Filter" %}</button>
+                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=students&amp;period={{ students_period }}{% if students_start_date %}&amp;start_date={{ students_start_date|date:'Y-m-d' }}{% endif %}{% if students_end_date %}&amp;end_date={{ students_end_date|date:'Y-m-d' }}{% endif %}">{% trans "Export PDF" %}</a>
+                </form>
                 {% if student_entries %}
                 <div class="table-scroll" role="region" aria-label="{% trans 'Report data' %}" tabindex="0">
                 <table class="report-table">
@@ -465,13 +505,44 @@
                         <option value="{{ val }}" {% if platform_filter == val %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
+                    <label>{% trans "Period:" %}</label>
+                    <select name="period">
+                        {% for val, label in social_period_choices %}
+                        <option value="{{ val }}" {% if social_period == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="report-custom-dates">
+                        <label>{% trans "From:" %}</label>
+                        <input type="date" name="start_date" value="{{ social_start_date|date:'Y-m-d'|default:'' }}">
+                        <label>{% trans "To:" %}</label>
+                        <input type="date" name="end_date" value="{{ social_end_date|date:'Y-m-d'|default:'' }}">
+                    </span>
                     <button type="submit" class="btn btn-sm">{% trans "Filter" %}</button>
-                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=social&amp;platform={{ platform_filter }}">{% trans "Export PDF" %}</a>
+                    <a class="btn btn-sm" href="{% url 'pages:reports_pdf' %}?report=social&amp;platform={{ platform_filter|urlencode }}&amp;period={{ social_period|urlencode }}{% if social_start_date %}&amp;start_date={{ social_start_date|date:'Y-m-d' }}{% endif %}{% if social_end_date %}&amp;end_date={{ social_end_date|date:'Y-m-d' }}{% endif %}">{% trans "Export PDF" %}</a>
                 </form>
+
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-number">{% if social_avg_likes is None %}—{% else %}{{ social_avg_likes }}{% endif %}</div>
+                        <div class="stat-label">{% trans "Average Likes" %}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">{% if social_avg_comments is None %}—{% else %}{{ social_avg_comments }}{% endif %}</div>
+                        <div class="stat-label">{% trans "Average Comments" %}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">{% if social_avg_shares is None %}—{% else %}{{ social_avg_shares }}{% endif %}</div>
+                        <div class="stat-label">{% trans "Average Shares" %}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">{% if social_avg_post_reach is None %}—{% else %}{{ social_avg_post_reach }}{% endif %}</div>
+                        <div class="stat-label">{% trans "Average Post Reach" %}</div>
+                    </div>
+                </div>
 
                 {% if social_entries %}
                 <div class="table-scroll" role="region" aria-label="{% trans 'Report data' %}" tabindex="0">
-                <table class="report-table">
+                <table class="report-table social-media-table">
                     <thead>
                         <tr>
                             <th>{% trans "Platform" %}</th>
@@ -482,7 +553,7 @@
                             <th>{% trans "Shares" %}</th>
                             <th>{% trans "Comments" %}</th>
                             <th>{% trans "Notes" %}</th>
-                            {% if request.user.is_staff or request.user.is_superuser %}<th></th>{% endif %}
+                            {% if request.user.is_staff or request.user.is_superuser %}<th>{% trans "Actions" %}</th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>

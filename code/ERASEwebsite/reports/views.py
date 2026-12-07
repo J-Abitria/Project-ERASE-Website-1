@@ -19,8 +19,33 @@ from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle, Par
 
 from .models import FundingEntry, WorkshopAttendance, StudentSupport, SocialMediaMetric
 from .forms import FundingEntryForm, WorkshopAttendanceForm, StudentSupportForm, SocialMediaMetricForm
-from .services import ReportsAnalyticsService
+from .services import (
+    ReportsAnalyticsService,
+    REPORT_PERIOD_CHOICES,
+    resolve_report_period,
+)
 from event_calendar.services import sync_completed_events
+
+
+def _report_period_params(querydict):
+    """Read period filters from GET params and resolve their date bounds."""
+    return resolve_report_period(
+        querydict.get('period', 'all'),
+        querydict.get('start_date', ''),
+        querydict.get('end_date', ''),
+    )
+
+
+def _report_period_label(period, start_date, end_date):
+    labels = dict(REPORT_PERIOD_CHOICES)
+    label = str(labels.get(period, labels['all']))
+    if period == 'all' and (start_date or end_date):
+        start = start_date.isoformat() if start_date else _('Start')
+        end = end_date.isoformat() if end_date else _('End')
+        return '{} ({} – {})'.format(_('Custom range'), start, end)
+    if start_date and end_date:
+        return '{} ({} – {})'.format(label, start_date.isoformat(), end_date.isoformat())
+    return label
 
 
 @require_GET
@@ -60,6 +85,7 @@ class ReportsDashboardView(LoginRequiredMixin, StaffRequiredMixin, View):
         year_filter = request.GET.get('year', '')
         type_filter = request.GET.get('fund_type', '')
         platform_filter = request.GET.get('platform', '')
+        period, start_date, end_date = _report_period_params(request.GET)
 
         context = {
             'funding_form': FundingEntryForm(),
@@ -71,10 +97,18 @@ class ReportsDashboardView(LoginRequiredMixin, StaffRequiredMixin, View):
             'active_tab': active_tab,
         }
 
-        context.update(ReportsAnalyticsService.get_fundraising_data(year_filter, type_filter))
-        context.update(ReportsAnalyticsService.get_workshops_data())
-        context.update(ReportsAnalyticsService.get_student_support_data())
-        context.update(ReportsAnalyticsService.get_social_media_data(platform_filter))
+        context.update(ReportsAnalyticsService.get_fundraising_data(
+            year_filter, type_filter, period, start_date, end_date,
+        ))
+        context.update(ReportsAnalyticsService.get_workshops_data(
+            period, start_date, end_date,
+        ))
+        context.update(ReportsAnalyticsService.get_student_support_data(
+            period, start_date, end_date,
+        ))
+        context.update(ReportsAnalyticsService.get_social_media_data(
+            platform_filter, period, start_date, end_date,
+        ))
 
         return render(request, self.template_name, context)
 
@@ -160,10 +194,19 @@ class ReportsDashboardView(LoginRequiredMixin, StaffRequiredMixin, View):
             'social_form': form_overrides.get('social_form', SocialMediaMetricForm()),
             'active_tab': tab_name,
         }
-        context.update(ReportsAnalyticsService.get_fundraising_data())
-        context.update(ReportsAnalyticsService.get_workshops_data())
-        context.update(ReportsAnalyticsService.get_student_support_data())
-        context.update(ReportsAnalyticsService.get_social_media_data())
+        period, start_date, end_date = _report_period_params(request.GET)
+        context.update(ReportsAnalyticsService.get_fundraising_data(
+            period=period, start_date=start_date, end_date=end_date,
+        ))
+        context.update(ReportsAnalyticsService.get_workshops_data(
+            period, start_date, end_date,
+        ))
+        context.update(ReportsAnalyticsService.get_student_support_data(
+            period, start_date, end_date,
+        ))
+        context.update(ReportsAnalyticsService.get_social_media_data(
+            request.GET.get('platform', ''), period, start_date, end_date,
+        ))
         return render(request, self.template_name, context)
 
 
@@ -184,6 +227,7 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
         year_filter = request.GET.get('year', '')
         type_filter = request.GET.get('fund_type', '')
         platform_filter = request.GET.get('platform', '')
+        period, start_date, end_date = _report_period_params(request.GET)
 
         buffer = BytesIO()
         document = SimpleDocTemplate(
@@ -201,8 +245,18 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
         ]
 
         if report_type == 'fundraising':
-            fundraising = ReportsAnalyticsService.get_fundraising_data(year_filter, type_filter)
+            fundraising = ReportsAnalyticsService.get_fundraising_data(
+                year_filter, type_filter, period, start_date, end_date,
+            )
             story.extend([
+                Paragraph(
+                    _('Period: {}').format(_report_period_label(
+                        fundraising['fundraising_period'],
+                        fundraising['fundraising_start_date'],
+                        fundraising['fundraising_end_date'],
+                    )),
+                    styles['Normal'],
+                ),
                 Paragraph(
                     _('Filters: year={}; funding type={}').format(
                         year_filter or _('All'), type_filter or _('All')
@@ -226,8 +280,18 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
                 ),
             ])
         elif report_type == 'workshops':
-            workshops = ReportsAnalyticsService.get_workshops_data()
+            workshops = ReportsAnalyticsService.get_workshops_data(
+                period, start_date, end_date,
+            )
             story.extend([
+                Paragraph(
+                    _('Period: {}').format(_report_period_label(
+                        workshops['workshops_period'],
+                        workshops['workshops_start_date'],
+                        workshops['workshops_end_date'],
+                    )),
+                    styles['Normal'],
+                ),
                 Paragraph(
                     _('Workshops: {} | Attendees: {} | Average attendees: {}').format(
                         workshops['workshop_count'], workshops['total_attendees'], workshops['avg_attendees']
@@ -250,8 +314,18 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
                 ),
             ])
         elif report_type == 'students':
-            students = ReportsAnalyticsService.get_student_support_data()
+            students = ReportsAnalyticsService.get_student_support_data(
+                period, start_date, end_date,
+            )
             story.extend([
+                Paragraph(
+                    _('Period: {}').format(_report_period_label(
+                        students['students_period'],
+                        students['students_start_date'],
+                        students['students_end_date'],
+                    )),
+                    styles['Normal'],
+                ),
                 Paragraph(
                     _('Current year: {} | All-time total: {}').format(
                         students['current_year_students'], students['all_time_students']
@@ -267,9 +341,14 @@ class ReportsPdfView(LoginRequiredMixin, StaffRequiredMixin, View):
                 ),
             ])
         else:
-            social = ReportsAnalyticsService.get_social_media_data(platform_filter)
+            social = ReportsAnalyticsService.get_social_media_data(
+                platform_filter, period, start_date, end_date,
+            )
             story.extend([
                 Paragraph(_('Platform: {}').format(platform_filter or _('All')), styles['Normal']),
+                Paragraph(_('Period: {}').format(_report_period_label(
+                    social['social_period'], social['social_start_date'], social['social_end_date'],
+                )), styles['Normal']),
                 self._table(
                     [_('Platform'), _('Date'), _('Followers'), _('Reach'), _('Likes'), _('Shares'), _('Comments'), _('Notes')],
                     [

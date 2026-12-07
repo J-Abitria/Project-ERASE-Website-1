@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
@@ -236,6 +238,32 @@ class ReportsDashboardViewTests(TestCase):
         })
         self.assertEqual(invalid_res.status_code, 200)
         self.assertTrue(invalid_res.context['social_form'].errors)
+
+    def test_get_social_applies_custom_period_to_records_and_averages(self):
+        """GET with period=custom filters social records and averages by the date range."""
+        self.client.login(username="staff", password="Password123!")
+        SocialMediaMetric.objects.create(platform='instagram', date=date(2026, 1, 5), likes=10, comments=2, shares=1, post_reach=100, followers=1)
+        SocialMediaMetric.objects.create(platform='instagram', date=date(2026, 3, 5), likes=30, comments=4, shares=3, post_reach=300, followers=1)
+
+        response = self.client.get(self.url, {
+            'tab': 'social',
+            'period': 'custom',
+            'start_date': '2026-01-01',
+            'end_date': '2026-01-31',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['social_period'], 'custom')
+        self.assertEqual(len(response.context['social_entries']), 1)
+        self.assertEqual(response.context['social_avg_likes'], 10)
+        self.assertEqual(response.context['social_avg_post_reach'], 100)
+
+    def test_get_social_invalid_period_falls_back_to_all(self):
+        """An unrecognized period value falls back to 'all' instead of erroring."""
+        self.client.login(username="staff", password="Password123!")
+        response = self.client.get(self.url, {'tab': 'social', 'period': 'bogus'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['social_period'], 'all')
 
     def test_post_unknown_form_type(self):
         """POST with unrecognized form_type redirects to reports without modifying records."""
