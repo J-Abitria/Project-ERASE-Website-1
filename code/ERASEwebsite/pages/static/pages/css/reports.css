@@ -291,6 +291,26 @@
         background: #c0392b;
     }
 
+    .social-media-table {
+        min-width: 900px;
+    }
+
+    .social-media-table th:first-child,
+    .social-media-table td:first-child {
+        min-width: 130px;
+        white-space: nowrap;
+    }
+
+    .social-media-table th:last-child,
+    .social-media-table td:last-child {
+        min-width: 110px;
+        white-space: nowrap;
+    }
+
+    .social-media-table .btn-danger {
+        white-space: nowrap;
+    }
+
 .btn-edit {
     padding: 0.4rem 0.75rem;
     border: 0;

@@ -40,7 +40,7 @@ class ReportsPdfViewTests(TestCase):
         self.assertEqual(response['Content-Type'], 'application/pdf')
         self.assertIn('attachment; filename="erase-fundraising-report.pdf"', response['Content-Disposition'])
         self.assertTrue(response.content.startswith(b'%PDF'))
-        fundraising_data.assert_called_once_with('2026', 'donation')
+        fundraising_data.assert_called_once_with('2026', 'donation', 'all', None, None)
 
     def test_social_media_pdf_only_loads_social_metrics(self):
         with patch.object(ReportsAnalyticsService, 'get_fundraising_data') as fundraising_data, \
@@ -62,18 +62,51 @@ class ReportsPdfViewTests(TestCase):
         fundraising_data.assert_not_called()
         workshops_data.assert_not_called()
         students_data.assert_not_called()
-        social_data.assert_called_once_with('instagram')
+        social_data.assert_called_once_with('instagram', 'all', None, None)
+
+    def test_social_media_pdf_passes_period_and_includes_it_in_header(self):
+        with patch.object(
+            ReportsAnalyticsService,
+            'get_social_media_data',
+            wraps=ReportsAnalyticsService.get_social_media_data,
+        ) as social_data:
+            response = self.client.get(reverse('pages:reports_pdf'), {
+                'report': 'social',
+                'period': 'custom',
+                'start_date': '2026-01-01',
+                'end_date': '2026-01-31',
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b'%PDF'))
+        social_data.assert_called_once_with('', 'custom', date(2026, 1, 1), date(2026, 1, 31))
 
     def test_workshop_and_student_reports_can_be_exported(self):
-        for report_type in ('workshops', 'students'):
+        for report_type, service_name in (
+            ('workshops', 'get_workshops_data'),
+            ('students', 'get_student_support_data'),
+        ):
             with self.subTest(report_type=report_type):
-                response = self.client.get(reverse('pages:reports_pdf'), {'report': report_type})
+                with patch.object(
+                    ReportsAnalyticsService,
+                    service_name,
+                    wraps=getattr(ReportsAnalyticsService, service_name),
+                ) as period_data:
+                    response = self.client.get(reverse('pages:reports_pdf'), {
+                        'report': report_type,
+                        'period': 'custom',
+                        'start_date': '2026-01-01',
+                        'end_date': '2026-01-31',
+                    })
 
                 self.assertEqual(response.status_code, 200)
                 self.assertTrue(response.content.startswith(b'%PDF'))
                 self.assertIn(
                     'attachment; filename="erase-{}-report.pdf"'.format(report_type),
                     response['Content-Disposition'],
+                )
+                period_data.assert_called_once_with(
+                    'custom', date(2026, 1, 1), date(2026, 1, 31),
                 )
 
     def test_unknown_report_type_is_rejected(self):
